@@ -207,7 +207,15 @@ class CallkitIncomingBroadcastReceiver : BroadcastReceiver() {
         } catch (e: Exception) {
             null
         } ?: return
-        val conn = CallkitConnection.find(parsed.id) ?: return
+        val conn = CallkitConnection.find(parsed.id) ?: run {
+            // An outgoing call's connection is made after placeCall, so CONNECTED can come first: keep it until then.
+            if (action == CallkitConstants.ACTION_CALL_CONNECTED) {
+                CallkitConnection.rememberConnected(parsed.id)
+            } else if (action == CallkitConstants.ACTION_CALL_ENDED || action == CallkitConstants.ACTION_CALL_DECLINE) {
+                CallkitConnection.forgetConnected(parsed.id)
+            }
+            return
+        }
         when (action) {
             CallkitConstants.ACTION_CALL_ACCEPT -> conn.markAccepted()
             // Outgoing call answered by the remote side — drive the dialing
