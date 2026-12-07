@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.telecom.Connection
 import android.telecom.DisconnectCause
 import android.telecom.TelecomManager
@@ -54,8 +55,32 @@ class CallkitConnection(
 
         fun find(callId: String): CallkitConnection? = activeConnections[callId]
 
+        /**
+         * CONNECTED events that came before their connection existed, by call id, with when they came. An app that
+         * calls startCall and then setCallConnected at once sends both as broadcasts, but Telecom makes the outgoing
+         * connection only after placeCall, so the connected event found no connection and was dropped: the call
+         * stayed DIALING in Telecom for good, which also kept the app's own audio route requests from taking effect.
+         */
+        private val connectedEarly = ConcurrentHashMap<String, Long>()
+        private const val CONNECTED_EARLY_MS = 30_000L
+
+        /** Keeps a CONNECTED event for [callId] until its connection registers, for at most 30 s. */
+        fun rememberConnected(callId: String) {
+            connectedEarly[callId] = SystemClock.elapsedRealtime()
+        }
+
+        /** Drops a kept CONNECTED event: the call ended before its connection was made. */
+        fun forgetConnected(callId: String) {
+            connectedEarly.remove(callId)
+        }
+
         fun register(callId: String, conn: CallkitConnection) {
             activeConnections[callId] = conn
+            val at = connectedEarly.remove(callId) ?: return
+            if (SystemClock.elapsedRealtime() - at <= CONNECTED_EARLY_MS) {
+                // After the connection service has returned the connection and set it dialing.
+                Handler(Looper.getMainLooper()).post { conn.markAccepted() }
+            }
         }
 
         fun unregister(callId: String) {
