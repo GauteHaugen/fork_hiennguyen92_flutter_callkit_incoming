@@ -177,6 +177,14 @@ class FlutterCallkitIncoming {
     await _channel.invokeMethod("callConnected", {'id': id});
   }
 
+  /// Changes the name that the system shows for the running call [id], for example when a 1:1 call moves into a group
+  /// chat. An empty [name], or an id with no running call, changes nothing.
+  /// On iOS, CallKit shows the new name (`CXCallUpdate.localizedCallerName`).
+  /// On Android, the Telecom connection (Bluetooth, cars, watches) and the ongoing call notification show it.
+  static Future<void> updateCallName(String id, String name) async {
+    await _channel.invokeMethod("updateCallName", {'id': id, 'nameCaller': name});
+  }
+
   /// End all calls.
   static Future<void> endAllCalls() async {
     await _channel.invokeMethod("endAllCalls");

@@ -176,6 +176,18 @@ public class SwiftFlutterCallkitIncomingPlugin: NSObject, FlutterPlugin, CXProvi
             self.holdCall(callId, onHold: onHold)
             result(true)
             break
+        case "updateCallName":
+            guard let args = call.arguments as? [String: Any],
+                  let callId = args["id"] as? String,
+                  let name = args["nameCaller"] as? String,
+                  !name.isEmpty,
+                  let callUUID = UUID(uuidString: callId) else {
+                result(true)
+                return
+            }
+            self.updateCallName(callUUID, name: name)
+            result(true)
+            break
         case "callConnected":
             guard let args = call.arguments else {
                 result(true)
@@ -380,6 +392,18 @@ public class SwiftFlutterCallkitIncomingPlugin: NSObject, FlutterPlugin, CXProvi
         }
     }
     
+    /// Shows [name] for the call [uuid] in CallKit, for example when a 1:1 call moves into a group chat. CallKit takes the
+    /// update from the provider that reported the call, which is this plugin's. The stored call data gets the name too, so
+    /// that activeCalls answers it.
+    @objc public func updateCallName(_ uuid: UUID, name: String) {
+        if let call = self.callManager.callWithUUID(uuid: uuid) {
+            call.data.nameCaller = name
+        }
+        let update = CXCallUpdate()
+        update.localizedCallerName = name
+        self.sharedProvider?.reportCall(with: uuid, updated: update)
+    }
+
     @objc public func holdCall(_ callId: String, onHold: Bool) {
         guard let callId = UUID(uuidString: callId),
               let call = self.callManager.callWithUUID(uuid: callId) else {

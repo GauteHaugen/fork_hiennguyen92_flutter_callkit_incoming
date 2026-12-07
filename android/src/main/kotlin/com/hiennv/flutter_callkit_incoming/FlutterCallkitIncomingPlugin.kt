@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.telecom.TelecomManager
 import android.util.Log
 import androidx.annotation.NonNull
 import com.hiennv.flutter_callkit_incoming.Utils.Companion.reapCollection
@@ -352,6 +353,29 @@ class FlutterCallkitIncomingPlugin : FlutterPlugin, MethodCallHandler, ActivityA
                                     currentCall.toBundle()
                                 )
                             )
+                        }
+                    }
+                    reply.success(true)
+                }
+
+                "updateCallName" -> {
+                    val id = call.argument<String>("id").orEmpty()
+                    val name = call.argument<String>("nameCaller").orEmpty()
+                    val currentCall = getDataActiveCalls(context).firstOrNull { it.id == id }
+                    if (currentCall != null && context != null && name.isNotEmpty() && currentCall.nameCaller != name) {
+                        currentCall.nameCaller = name
+                        updateCall(context, currentCall)
+                        // Bluetooth, cars and watches read the name from the Telecom connection.
+                        CallkitConnection.find(id)
+                            ?.setCallerDisplayName(name, TelecomManager.PRESENTATION_ALLOWED)
+                        // The ongoing call notification has the same id, so posting it again replaces it in place. Only a
+                        // call that runs can move to another chat, so it is posted as connected.
+                        if (currentCall.isAccepted) {
+                            try {
+                                getCallkitNotificationManager()?.showOngoingCallNotification(currentCall.toBundle(), true)
+                            } catch (error: SecurityException) {
+                                Log.w("FlutterCallkitIncoming", "updateCallName: the ongoing notification was not posted again", error)
+                            }
                         }
                     }
                     reply.success(true)

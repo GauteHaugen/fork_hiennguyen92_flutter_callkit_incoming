@@ -34,6 +34,21 @@ fun addCall(context: Context?, data: Data, isAccepted: Boolean = false) {
     putString(context, "ACTIVE_CALLS", Utils.getGsonInstance().writeValueAsString(arrayData))
 }
 
+/** Replaces the stored copy of [data] (the same call id), and keeps whether it was accepted. Nothing when it is not stored. */
+fun updateCall(context: Context?, data: Data): Boolean {
+    val json = getString(context, "ACTIVE_CALLS", "[]")
+    val arrayData: ArrayList<Data> = Utils.getGsonInstance()
+        .readValue(json, object : TypeReference<ArrayList<Data>>() {})
+    val index = arrayData.indexOfFirst { it == data }
+    if (index < 0) {
+        return false
+    }
+    data.isAccepted = arrayData[index].isAccepted
+    arrayData[index] = data
+    putString(context, "ACTIVE_CALLS", Utils.getGsonInstance().writeValueAsString(arrayData))
+    return true
+}
+
 fun removeCall(context: Context?, data: Data) {
     val json = getString(context, "ACTIVE_CALLS", "[]")
     Log.d("JSON", json!!)
